@@ -1,0 +1,5 @@
+本机构建需要显式 linker（CommandLineTools 的 xcrun 在 cargo 子进程里会走 x86_64）：
+  SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk \
+  CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER=/Library/Developer/CommandLineTools/usr/bin/clang \
+  cargo build --release
+见 build.sh。

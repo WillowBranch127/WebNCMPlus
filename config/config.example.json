@@ -1,0 +1,51 @@
+{
+  "_comment": "这是配置参考样例。真实配置在 ~/Library/Application Support/NeteaseMusicWeb/config.json（首次启动自动生成），改完重启应用生效。",
+  "app": {
+    "url": "https://music.163.com/st/webplayer",
+    "title": "网易云音乐"
+  },
+  "proxy": {
+    "mode": "pac",
+    "pacUrl": "http://127.0.0.1:8080/proxy.pac",
+    "server": "http://127.0.0.1:8080",
+    "bypass": [],
+    "requirePacReachable": true
+  },
+  "window": {
+    "width": 1280,
+    "height": 900,
+    "minWidth": 960,
+    "minHeight": 640,
+    "rememberBounds": true,
+    "openDevTools": false
+  },
+  "navigation": {
+    "internalHostSuffixes": [
+      "music.163.com",
+      "163.com",
+      "126.net",
+      "127.net",
+      "netease.com"
+    ],
+    "enforceTargetPath": true
+  },
+  "shortcuts": {
+    "_comment": "本版默认启用。改 enabled=false 可全部释放；录制请用应用内偏好设置（⌘, 或齿轮）",
+    "enabled": true,
+    "global": {
+      "toggle-window": "CommandOrControl+Alt+M",
+      "show-window": "",
+      "play-pause": "CommandOrControl+Alt+Space",
+      "next-track": "CommandOrControl+Alt+Right",
+      "prev-track": "CommandOrControl+Alt+Left",
+      "like-track": "CommandOrControl+Alt+L",
+      "mute": "CommandOrControl+Alt+Down",
+      "volume-up": "CommandOrControl+Alt+Up",
+      "volume-down": "CommandOrControl+Alt+Shift+Down",
+      "open-settings": "CommandOrControl+Alt+,"
+    },
+    "app": {
+      "reload": ""
+    }
+  }
+}
