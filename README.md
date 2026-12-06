@@ -16,7 +16,6 @@
 
 ```bash
 npm install
-node node_modules/electron/install.js
 ./build.sh
 ```
 
