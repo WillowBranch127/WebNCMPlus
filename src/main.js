@@ -19,7 +19,7 @@ app.setPath('userData', USER_DATA_DIR)
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
 
-const state = { win: null, bounds: null, shortcuts: null }
+const state = { win: null, bounds: null, shortcuts: null, isQuitting: false }
 /** 录制发起方：'page'（网页内设置页）| 'window'（独立设置窗） */
 let recordingOwner = null
 let cfg = null
@@ -47,11 +47,12 @@ if (!gotLock) {
   traceEarly('未取得单实例锁，退出（通常表示已有实例在运行）')
   app.quit()
 } else {
+  // 再次启动（Dock 点击、open -a、Finder 双击）→ 恢复已有窗口，不重建
   app.on('second-instance', () => {
     const win = state.win
     if (!win || win.isDestroyed()) return
     if (win.isMinimized()) win.restore()
-    win.show()
+    if (!win.isVisible()) win.show()
     win.focus()
   })
 
@@ -405,22 +406,47 @@ function registerIpc () {
   })
 }
 
-app.on('activate', () => {
-  if (!cfg) return
-  if (!state.win || state.win.isDestroyed()) {
-    state.win = windowMod.create({ cfg, log, state })
-    state.win.on('closed', () => { state.win = null })
-    state.shortcuts?.attachInputHook()
-  } else {
-    state.win.show()
+/**
+ * 恢复主窗口。
+ * 点红灯只是 win.hide()，这里 show() 即可，页面、播放进度、登录态全部保留。
+ */
+function restoreWindow () {
+  const w = state.win
+  if (w && !w.isDestroyed()) {
+    if (w.isMinimized()) w.restore()
+    if (!w.isVisible()) w.show()
+    w.focus()
+    return w
   }
-})
+  // 兜底：窗口真的被销毁了才重建
+  state.win = windowMod.create({ cfg, log, state })
+  state.win.on('closed', () => { state.win = null })
+  state.shortcuts?.attachInputHook()
+  return state.win
+}
+
+app.on('activate', restoreWindow)
+
+/**
+ * 窗口被隐藏后，任何"应用被重新唤起"的迹象都应恢复窗口。
+ * macOS 触发 activate / did-become-active 的时机不完全可靠
+ * （应用仍被视为活跃时可能都不发），所以这里多挂几个信号。
+ */
+function restoreIfHidden () {
+  if (!cfg) return
+  const w = state.win
+  if (w && !w.isDestroyed() && !w.isVisible()) restoreWindow()
+}
+
+app.on('did-become-active', restoreIfHidden)
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
 })
 
 app.on('before-quit', () => {
+  // 标记真正的退出，让窗口的 close 处理器放行（不拦截成 hide）
+  state.isQuitting = true
   shortcuts.unregisterAll()
   log.info('退出')
 })

@@ -121,10 +121,19 @@ function create (ctx) {
 
   wc.on('render-process-gone', (_e, details) => log.error('渲染进程退出:', details))
 
-  win.on('close', () => {
+  win.on('close', (event) => {
     if (cfg.window.rememberBounds) {
       const b = win.getBounds()
       state.bounds = { width: b.width, height: b.height, x: b.x, y: b.y }
+    }
+
+    // macOS 惯例：点红色按钮只关闭窗口，不退出应用，也不销毁 webContents。
+    // 直接隐藏窗口，这样从 Dock 点回来是瞬间恢复，不用重新加载页面
+    // （重新加载既慢又耗能，还会丢失播放状态）。
+    // 真正的退出走 Cmd+Q / 菜单退出，那时 isQuitting 为 true，放行。
+    if (!state.isQuitting && process.platform === 'darwin') {
+      event.preventDefault()
+      win.hide()
     }
   })
 
