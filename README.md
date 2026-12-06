@@ -1,6 +1,6 @@
 # WebNCMPlus
 
-把 [music.163.com/st/webplayer](https://music.163.com/st/webplayer) 封装成 macOS 桌面应用。自带浏览器内核，不依赖系统里的 Chrome。
+把网易云音乐网页版封装成 macOS 桌面应用。自带浏览器内核，不依赖系统里的 Chrome。
 
 ## ✨ Features
 
