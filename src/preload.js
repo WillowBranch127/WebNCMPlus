@@ -38,7 +38,7 @@ if (isLocalFile) {
    *   reset  → 恢复默认绑定
    *   toggle → 开关全局快捷键
    */
-  const ALLOWED = new Set(['get', 'start', 'stop', 'set', 'save', 'reset', 'toggle'])
+  const ALLOWED = new Set(['get', 'start', 'stop', 'set', 'save', 'reset', 'toggle', 'set-pac'])
 
   contextBridge.exposeInMainWorld('__nmwHotkeyBridge', async (op, payload) => {
     if (!ALLOWED.has(op)) return null

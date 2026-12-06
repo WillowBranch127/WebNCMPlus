@@ -84,8 +84,9 @@ async function bootstrap () {
   log.info('目标页面:', cfg.app.url)
   log.info('代理模式:', cfg.proxy.mode, '| PAC:', cfg.proxy.pacUrl)
 
-  // —— 1. PAC 可达性预检 ——
-  if (cfg.proxy.mode === 'pac') {
+  // —— 1. PAC 可达性预检（未配置 PAC 时跳过） ——
+  const pacConfigured = String(cfg.proxy.pacUrl || '').trim().length > 0
+  if (cfg.proxy.mode === 'pac' && pacConfigured) {
     const pacCheck = await proxy.checkPacReachable(cfg.proxy.pacUrl)
     if (!pacCheck.ok) {
       log.error('PAC 不可达:', JSON.stringify(pacCheck))
@@ -205,7 +206,8 @@ function hotkeyUiState () {
     global: { ...(cfg?.shortcuts?.global || {}) },
     app: { ...(cfg?.shortcuts?.app || {}) },
     registered: st.registered || [],
-    failed: st.failed || []
+    failed: st.failed || [],
+    pacUrl: cfg?.proxy?.pacUrl || ''
   }
 }
 
@@ -277,6 +279,19 @@ function registerIpc () {
       state.shortcuts.endRecording(cfg)
       recordingOwner = null
       return { ok: true }
+    }
+
+    if (op === 'set-pac') {
+      const raw = String(payload?.pacUrl || '').trim()
+      if (raw && !/^https?:\/\//i.test(raw) && !raw.startsWith('file://') && !raw.startsWith('/')) {
+        return { ok: false, error: 'PAC 地址需以 http:// 或 https:// 开头' }
+      }
+      const { cfg: next } = config.write(USER_DATA_DIR, {
+        proxy: { pacUrl: raw }
+      })
+      cfg = next
+      log.info('设置: PAC 已保存（重启生效）', raw || '(空，直连)')
+      return { ok: true, restartRequired: true, pacUrl: cfg.proxy.pacUrl }
     }
 
     if (op === 'set') {

@@ -72,8 +72,16 @@ async function apply (ses, cfg, log) {
     return { mode: 'fixed', server: p.server, target, ok: /^\s*PROXY|^\s*SOCKS|^\s*HTTPS/i.test(target) }
   }
 
+  // pacUrl 为空 → 不走代理（用户在设置里没填 PAC）
+  const rawPac = String(p.pacUrl || '').trim()
+  if (!rawPac) {
+    await ses.setProxy({ mode: 'direct' })
+    log.info('proxy: PAC 未配置，使用直连')
+    return { mode: 'direct', ok: true, reason: 'pacUrl 为空' }
+  }
+
   // 默认：PAC
-  const pacUrl = normalizePac(p.pacUrl)
+  const pacUrl = normalizePac(rawPac)
   await ses.setProxy({ mode: 'pac_script', pacScript: pacUrl })
 
   const [target, control] = await Promise.all([

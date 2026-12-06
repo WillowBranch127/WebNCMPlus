@@ -14,7 +14,7 @@
  *  - 所有注入元素都打 data-nmw 标记，便于识别与去重。
  */
 
-const INJECT_VERSION = 18
+const INJECT_VERSION = 22
 const INJECTED_FLAG = '__nmwShortcutTabInstalledV' + INJECT_VERSION
 
 /** 页面内执行的注入脚本（字符串，通过 executeJavaScript 注入） */
@@ -66,6 +66,124 @@ const SCRIPT = `(() => {
          我们复用同名 class，所以无需自定义 */
     ].join('');
     document.head.append(st);
+  }
+
+  /* ---------- 播放节：PAC 代理设置 ---------- */
+
+  const PAC_ROW_ID = 'nmw-pac-row';
+
+  /** 找「播放」这一节的内容容器 */
+  const findPlaySection = () => {
+    const h = [...document.querySelectorAll('h3')]
+      .find(e => (e.textContent || '').trim() === '播放');
+    if (!h) return null;
+    const sec = h.closest('section') || h.parentElement;
+    return sec && sec.children.length > 1 ? sec.children[1] : null;
+  };
+
+  /**
+   * 把 PAC 输入项插到「播放」节末尾。
+   * 复用官方的 item / H4.option / list-item 结构，视觉自动一致。
+   */
+  async function injectPacRow() {
+    const playContent = findPlaySection();
+    if (!playContent) return false;
+    if (document.getElementById(PAC_ROW_ID)) return true;
+
+    const item = document.createElement('section');
+    item.id = PAC_ROW_ID;
+    item.className = 'item list';
+    item.setAttribute('data-nmw', '1');
+
+    const label = document.createElement('h4');
+    label.textContent = 'PAC 代理';
+    item.append(label);
+
+    // 输入行：输入框 + 保存按钮同一行，提示单独一行，避免被挤成竖排
+    const rowWrap = document.createElement('span');
+    rowWrap.className = 'list-item';
+    rowWrap.style.cssText = 'display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:nowrap;';
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.placeholder = '例如 http://127.0.0.1:8080/proxy.pac（留空则直连）';
+    input.style.cssText = [
+      'flex:1 1 auto',
+      'min-width:120px',
+      'height:30px',
+      'padding:1px 12px',
+      'border:1px solid rgba(40,50,72,.16)',
+      'border-radius:8px',
+      'font-size:14px',
+      'color:rgba(40,50,72,.9)',
+      'background:#fff',
+      'outline:none',
+      'box-sizing:border-box'
+    ].join(';');
+
+    const saveBtn = document.createElement('button');
+    saveBtn.textContent = '保存';
+    saveBtn.style.cssText = [
+      'height:30px',
+      'padding:0 18px',
+      'border:none',
+      'border-radius:15px',
+      'background:#ec4141',
+      'color:#fff',
+      'font-size:13px',
+      'cursor:pointer',
+      'flex:0 0 auto',
+      'white-space:nowrap'
+    ].join(';');
+
+    const hint = document.createElement('span');
+    hint.className = 'nmw-pac-hint';
+    hint.style.cssText = 'font-size:12px;color:#999;white-space:nowrap;flex:0 0 auto;';
+    hint.textContent = '重启后生效';
+
+    rowWrap.append(input, saveBtn);
+    item.append(rowWrap);
+
+    // 提示独立一行，保证永远单行显示
+    const hintRow = document.createElement('span');
+    hintRow.className = 'list-item';
+    hintRow.style.cssText = 'display:block;margin-top:6px;';
+    hintRow.append(hint);
+    item.append(hintRow);
+    playContent.append(item);
+
+    // 读当前值
+    const st = await window.__nmwHotkeyBridge?.('get', {});
+    if (st && st.ok && st.state) {
+      input.value = st.state.pacUrl || '';
+    }
+
+    saveBtn.onclick = async () => {
+      const hintEl = item.querySelector('.nmw-pac-hint');
+      saveBtn.disabled = true;
+      saveBtn.textContent = '保存中…';
+      const r = await window.__nmwHotkeyBridge?.('set-pac', { pacUrl: input.value.trim() });
+      saveBtn.disabled = false;
+      if (r && r.ok) {
+        saveBtn.textContent = '已保存';
+        hintEl.textContent = '重启后生效';
+        hintEl.style.color = '#52c41a';
+        setTimeout(() => {
+          saveBtn.textContent = '保存';
+          hintEl.style.color = '#999';
+        }, 2000);
+      } else {
+        saveBtn.textContent = '保存';
+        hintEl.textContent = '保存失败：' + (r && r.error ? r.error : '未知错误');
+        hintEl.style.color = '#ec4141';
+      }
+    };
+
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') saveBtn.click();
+    });
+
+    return true;
   }
 
   const findTitleBar = () => {
@@ -490,6 +608,10 @@ const SCRIPT = `(() => {
     if (findAnchorBar() && !document.querySelector('.' + TAB_CLS)) {
       injectTab();
     }
+    // PAC 输入项：设置页出现后补进去（幂等）
+    if (!document.getElementById(PAC_ROW_ID) && findPlaySection()) {
+      injectPacRow();
+    }
   });
   observer.observe(document.body, { childList: true, subtree: true });
 
@@ -588,6 +710,7 @@ const SCRIPT = `(() => {
 
   // 首次尝试
   injectTab();
+  if (findPlaySection()) injectPacRow();
   return 'installed';
 })()`
 

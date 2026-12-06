@@ -18,7 +18,8 @@ const DEFAULTS = {
   proxy: {
     // 'pac' 走 PAC 脚本；'fixed' 固定代理；'none' 直连
     mode: 'pac',
-    pacUrl: 'http://127.0.0.1:8080/proxy.pac',
+    // 留空 = 不使用 PAC（直连）；填写后重启生效
+    pacUrl: '',
     server: 'http://127.0.0.1:8080',
     bypass: [],
     requirePacReachable: true
@@ -134,7 +135,8 @@ function write (userDataDir, patch) {
   merged.app = merged.app || {}
   if (!merged.app.url) merged.app.url = DEFAULTS.app.url
   merged.proxy = merged.proxy || {}
-  if (!merged.proxy.pacUrl) merged.proxy.pacUrl = DEFAULTS.proxy.pacUrl
+  // pacUrl 允许为空（表示不走 PAC），这里不回填默认值
+  if (merged.proxy.pacUrl === undefined) merged.proxy.pacUrl = ''
   if (!merged.proxy.mode) merged.proxy.mode = 'pac'
 
   fs.mkdirSync(userDataDir, { recursive: true })
