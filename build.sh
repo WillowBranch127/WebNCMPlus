@@ -4,7 +4,14 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-PY="${PY:-/Users/shuzhongliu/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/python/bin/python3}"
+# Python：优先环境变量，其次系统 python3（仅图标回退路径需要 Pillow）
+if [ -z "${PY:-}" ]; then
+  if command -v python3 >/dev/null 2>&1; then
+    PY="$(command -v python3)"
+  else
+    PY=""
+  fi
+fi
 APP_NAME="网易云音乐"
 DISPLAY_NAME="网易云音乐"
 VERSION="1.0.0"
@@ -12,18 +19,61 @@ BUNDLE_ID="com.yg.netease.musicweb"
 RUNTIME="node_modules/electron/dist/Electron.app"
 PB=/usr/libexec/PlistBuddy
 
+echo "==> 0/6 检查 Electron 运行时"
+# npm 的 postinstall 常被拦截，electron 的 dist/ 可能不存在或只解压出半个文件。
+# 这里做一次自愈：缺失就用缓存里的 zip 手动解开。
+if [ ! -x "node_modules/electron/dist/Electron.app/Contents/MacOS/Electron" ]; then
+  echo "    运行时缺失或不完整，尝试修复"
+  if [ -f node_modules/electron/install.js ]; then
+    node node_modules/electron/install.js >/dev/null 2>&1 || true
+  fi
+  # 仍不完整 → 从缓存 zip 手动解压
+  if [ ! -x "node_modules/electron/dist/Electron.app/Contents/MacOS/Electron" ]; then
+    CACHED_ZIP="$(find "$HOME/Library/Caches/electron" -name 'electron-v*-darwin-*.zip' 2>/dev/null | head -1)"
+    if [ -n "$CACHED_ZIP" ] && [ -f "$CACHED_ZIP" ]; then
+      echo "    从缓存解压: $CACHED_ZIP"
+      rm -rf node_modules/electron/dist
+      mkdir -p node_modules/electron/dist
+      unzip -q "$CACHED_ZIP" -d node_modules/electron/dist
+      printf 'Electron.app/Contents/MacOS/Electron' > node_modules/electron/path.txt
+    fi
+  fi
+fi
+if [ ! -x "node_modules/electron/dist/Electron.app/Contents/MacOS/Electron" ]; then
+  echo "错误：Electron 运行时不可用。请先执行 npm install 并确认网络可以下载 Electron。"
+  exit 1
+fi
+echo "    运行时就绪"
+
 echo "==> 1/6 图标"
 mkdir -p resources
 
-# 优先使用官方客户端自带的 icns（最准确的品牌图标）
+# 优先级：环境变量 > 仓库自带 > 本机官方客户端 > 网页 logo 重建
 OFFICIAL_ICNS="/Applications/NeteaseMusic.app/Contents/Resources/163Music.icns"
-ICON_SRC="${NMW_ICON_SRC:-$OFFICIAL_ICNS}"
+REPO_ICON="resources/icon.icns"
 
-if [ -f "$ICON_SRC" ]; then
-  cp -f "$ICON_SRC" resources/icon.icns
-  echo "    使用官方图标: $ICON_SRC"
+if [ -n "${NMW_ICON_SRC:-}" ] && [ -f "${NMW_ICON_SRC}" ]; then
+  ICON_SRC="$NMW_ICON_SRC"
+elif [ -f "$REPO_ICON" ]; then
+  ICON_SRC="$REPO_ICON"
+elif [ -f "$OFFICIAL_ICNS" ]; then
+  ICON_SRC="$OFFICIAL_ICNS"
+else
+  ICON_SRC=""
+fi
+
+if [ -n "$ICON_SRC" ]; then
+  echo "    使用图标: $ICON_SRC"
+  # 仓库自带就是目标路径，无需自拷贝
+  if [ "$ICON_SRC" != "$REPO_ICON" ]; then
+    cp -f "$ICON_SRC" "$REPO_ICON"
+  fi
 else
   # 回退：从网页官方 logo 重建
+  if [ -z "$PY" ]; then
+    echo "错误：找不到 python3，无法生成图标。请设置 PY 环境变量后重试。"
+    exit 1
+  fi
   echo "    未找到官方 icns，改用网页 logo 重建"
   rm -rf build/AppIcon.iconset
   mkdir -p build/AppIcon.iconset
