@@ -119,7 +119,12 @@ cat > build/stage/package.json <<EOF
   "main": "src/main.js"
 }
 EOF
-./node_modules/.bin/asar pack build/stage build/app.asar
+ASAR_BIN="./node_modules/.bin/asar"
+if [ ! -x "$ASAR_BIN" ]; then
+  echo "错误：找不到 asar 打包工具。请先执行 npm install（需要 @electron/asar）。"
+  exit 1
+fi
+"$ASAR_BIN" pack build/stage build/app.asar
 
 echo "==> 4/6 组装 .app"
 APP="build/${APP_NAME}.app"

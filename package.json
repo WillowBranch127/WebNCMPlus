@@ -9,6 +9,7 @@
     "build": "./build.sh"
   },
   "devDependencies": {
-    "electron": "^38.8.6"
+    "electron": "^38.8.6",
+    "@electron/asar": "^3.2.10"
   }
 }
