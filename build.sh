@@ -56,7 +56,7 @@ if [ -f native/nmw-hotkey/Cargo.toml ]; then
 fi
 
 echo "==> 3/6 打包应用代码（asar）"
-[ -d "$RUNTIME" ] || { echo "缺少 Electron 运行时：$RUNTIME（先 npm install）"; exit 1; }
+[ -d "$RUNTIME" ] || { echo "缺少 Electron 运行时：${RUNTIME}（先 npm install）"; exit 1; }
 rm -rf build/stage build/app.asar
 mkdir -p build/stage/src
 cp -R src/. build/stage/src/

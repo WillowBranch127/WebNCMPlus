@@ -1,7 +1,14 @@
 {
-  "name": "netease-music-web",
-  "productName": "NeteaseMusicWeb",
+  "name": "web-ncm-plus",
+  "productName": "WebNCMPlus",
   "version": "1.0.0",
   "private": true,
-  "main": "src/main.js"
+  "description": "网易云音乐网页版的 macOS 桌面封装",
+  "main": "src/main.js",
+  "scripts": {
+    "build": "./build.sh"
+  },
+  "devDependencies": {
+    "electron": "^38.8.6"
+  }
 }
