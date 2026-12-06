@@ -11,17 +11,9 @@
 - **固定播放器页**：始终打开 `/st/webplayer`，被站点踢回首页会自动跳回
 - **外链走系统浏览器**：站外链接不在应用内打开
 
-## ⬇️ Installation
-
-从 [Releases](https://github.com/WillowBranch127/WebNCMPlus/releases) 下载 `网易云音乐.app`，拖到 `~/Applications` 或 `/Applications`。
-
-首次打开若提示「无法验证开发者」，到「系统设置 → 隐私与安全性」点「仍要打开」。
-
-需要 macOS 11 或更高版本，Apple Silicon 与 Intel 均可用。
-
 ## 🔨 Building
 
-需要 Node.js、Rust 与 Xcode Command Line Tools。
+不提供预编译产物，请自行构建。需要 Node.js、Rust 与 Xcode Command Line Tools。
 
 ```bash
 npm install
@@ -30,6 +22,8 @@ node node_modules/electron/install.js
 ```
 
 产物在 `build/网易云音乐.app`，构建完成后会同时安装到 `~/Applications`。
+
+需要 macOS 11 或更高版本。首次打开若提示「无法验证开发者」，到「系统设置 → 隐私与安全性」点「仍要打开」。
 
 ## Architecture
 
