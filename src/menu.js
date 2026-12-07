@@ -102,9 +102,12 @@ function build ({ app: electronApp, cfg, getWin, openSettings }) {
       submenu: [
         { role: 'minimize', label: '最小化' },
         { role: 'zoom', label: '缩放' },
+        // ⌘W 关闭窗口。窗口的 close 处理器会拦截成 hide()，
+        // 所以效果与点红色按钮一致：窗口收起，应用与播放继续
+        { role: 'close', label: '关闭窗口', accelerator: 'CommandOrControl+W' },
         ...(isMac
           ? [{ type: 'separator' }, { role: 'front', label: '前置全部窗口' }]
-          : [{ role: 'close', label: '关闭' }])
+          : [])
       ]
     }
   ]
