@@ -686,9 +686,8 @@ const SCRIPT = `(() => {
    * 录制期按键处理。
    *
    * 语义：
-   *   Esc          → 取消录制（保持原值不变）
-   *   Delete / ⌫   → 清空该键位（写入空值并落盘）
-   *   其它组合      → 录入
+   *   Esc   → 清空该键位（写入空值并落盘）
+   *   其它   → 录入（Delete / Backspace 等本身也可以当快捷键录进去）
    */
   document.addEventListener('keydown', async (e) => {
     if (!recording) return;
@@ -698,17 +697,10 @@ const SCRIPT = `(() => {
     const { scope, action } = recording;
 
     if (e.code === 'Escape') {
-      await window.__nmwHotkeyBridge?.('stop', { scope, action });
-      recording = null;
-      renderRows();
-      return;
-    }
-
-    if (e.code === 'Delete' || e.code === 'Backspace') {
       recording = null;
       if (state) (scope === 'global' ? state.global : state.app)[action] = '';
       await window.__nmwHotkeyBridge?.('stop', { scope, action });
-      // 清空要真的落盘：走 set 而不是只改本地对象
+      // 清空必须走 set 才落盘，否则重绘后又回到旧值
       const r = await window.__nmwHotkeyBridge?.('set', { scope, action, accel: '' });
       if (r?.ok && r.state) state = r.state;
       renderRows();
