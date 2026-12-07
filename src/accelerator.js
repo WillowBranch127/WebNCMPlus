@@ -45,9 +45,6 @@ const MODIFIER_CODES = new Set([
   'CapsLock', 'NumLock', 'Fn', 'FnLock', 'OSLeft', 'OSRight', 'Hyper', 'Super'
 ])
 
-/** 无修饰键时会抢走正常输入的主键 */
-const PLAIN_CHAR = /^([A-Z]|[0-9]|`|-|=|\[|\]|\\|;|'|,|\.|\/)$/
-
 /** 物理键位 → accelerator 键名 */
 function codeToKey (code) {
   if (!code) return null
@@ -75,11 +72,8 @@ function buildAccelerator (input) {
   if (input.alt) mods.push('Alt')
   if (input.shift) mods.push('Shift')
 
-  // 裸字符会吃掉正常输入；功能键（F1-F24、方向键等）允许裸用
-  if (mods.length === 0 && PLAIN_CHAR.test(key)) {
-    return { accel: null, reason: 'needs-modifier' }
-  }
-
+  // 允许单键（含裸字母/数字）：是否放行由调用方的输入框判定决定
+  // （见 shortcuts.js 的 editableFocused），这里只负责把键拼出来。
   return { accel: [...mods, key].join('+'), reason: null }
 }
 
@@ -98,5 +92,5 @@ function normalize (accel) {
 
 module.exports = {
   codeToKey, buildAccelerator, normalize,
-  CODE_TO_KEY, MODIFIER_CODES, PLAIN_CHAR
+  CODE_TO_KEY, MODIFIER_CODES
 }

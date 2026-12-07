@@ -225,7 +225,7 @@ class ShortcutManager {
 
       // 录制期间：主进程完全不拦截。
       // 原因：一旦 preventDefault，按键就到不了页面，页面内的录制监听收不到，
-      // 会出现"录制框卡在按下组合键…"或"录不进去"。
+      // 会出现"录制框卡住"或"录不进去"。
       // 录制由页面 keydown + e.code 完成（物理键位，绕开 Option 变希腊字母）。
       if (this.recording) return
 
@@ -234,6 +234,13 @@ class ShortcutManager {
       if (!accel) return
       const action = this.appBindings[normalize(accel)]
       if (!action) return
+
+      // 单键绑定（无 ⌘/⌃/⌥）在输入框里必须放行，否则打字会触发播放控制。
+      // 焦点状态由页面侧 focusin/focusout 同步上报（this.editableFocused），
+      // 因为 before-input-event 是同步回调，没法现场去查 DOM。
+      const hasCmdLike = input.meta || input.command || input.control || input.alt
+      if (!hasCmdLike && this.editableFocused) return
+
       event.preventDefault()
       try { this.actions[action].run() } catch (e) {
         this.ctx.log.error('应用内快捷键失败', action, e.message)
@@ -271,6 +278,13 @@ class ShortcutManager {
     this.registered = []
     this.failed = []
     this.appBindings = {}
+    /** 页面焦点是否在可输入元素上（由页面 focusin/focusout 上报） */
+    this.editableFocused = false
+  }
+
+  /** 页面焦点变化时由 main 调用 */
+  setEditableFocused (v) {
+    this.editableFocused = !!v
   }
 
   status () {

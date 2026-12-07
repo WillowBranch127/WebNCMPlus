@@ -18,8 +18,9 @@ const { contextBridge, ipcRenderer } = require('electron')
  *   reset   → 恢复默认绑定
  *   toggle  → 开关全局快捷键
  *   set-pac → 写入 PAC 地址（重启生效）
+ *   focus   → 上报焦点是否在输入框（单键绑定时需要放行打字）
  */
-const ALLOWED = new Set(['get', 'start', 'stop', 'set', 'save', 'reset', 'toggle', 'set-pac'])
+const ALLOWED = new Set(['get', 'start', 'stop', 'set', 'save', 'reset', 'toggle', 'set-pac', 'focus'])
 
 contextBridge.exposeInMainWorld('__nmwHotkeyBridge', async (op, payload) => {
   if (!ALLOWED.has(op)) return null

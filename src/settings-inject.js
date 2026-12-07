@@ -382,20 +382,42 @@ const SCRIPT = `(() => {
     panel.dataset.nmwBound = '1';
     initState();
 
+    /**
+     * 结束录制：把录制态与界面都复位。
+     * silent=true 时由调用方负责重绘（切到另一个键位时避免闪一下）。
+     */
+    async function endRecording({ silent } = {}) {
+      if (!recording) return;
+      const prev = recording;
+      recording = null;
+      await window.__nmwHotkeyBridge?.('stop', { scope: prev.scope, action: prev.action });
+      // 若该框此刻仍显示录制中的文案，先还原成真实值
+      if (prev.box && prev.box.isConnected) {
+        const val = (prev.scope === 'global' ? state?.global : state?.app)?.[prev.action] || '';
+        prev.box.textContent = val ? window.__nmwFmtAccel(val) : '点击录制';
+        prev.box.style.background = val ? 'rgba(40,50,72,.06)' : 'rgba(40,50,72,.03)';
+        prev.box.style.color = val ? 'rgba(40,50,72,.9)' : 'rgba(40,50,72,.35)';
+      }
+      if (!silent) renderRows();
+    }
+
     panel.addEventListener('click', async (e) => {
       const box = e.target.closest('.nmw-keybox');
       if (box) {
         const scope = box.dataset.scope;
         const action = box.dataset.action;
+
+        // 点自己 → 取消录制
         if (recording && recording.box === box) {
-          await window.__nmwHotkeyBridge?.('stop', { scope, action });
-          recording = null;
-          renderRows();
+          await endRecording();
           return;
         }
-        // 记录当前录制目标，主进程捕获后回推到 window.__nmwRecordingResult
+
+        // 点别的键位 → 先把上一个录制态收干净（否则多个框同时显示"按下快捷键…"）
+        if (recording) await endRecording({ silent: true });
+
         recording = { box, scope, action };
-        box.textContent = '按下组合键…';
+        box.textContent = '按下快捷键…';
         box.style.background = '#ffe8e8';
         box.style.color = '#ec4141';
         await window.__nmwHotkeyBridge?.('start', { scope, action });
@@ -610,12 +632,6 @@ const SCRIPT = `(() => {
     'ShiftLeft','ShiftRight','CapsLock'
   ]);
 
-  /** 无修饰键时会抢走正常输入的主键（与 accelerator.js 保持一致） */
-  const PLAIN_CHAR = new RegExp(
-    '^(' + String.fromCharCode(96) + '|[A-Z]|[0-9]|[-=\\[\\]' +
-    String.fromCharCode(92) + String.fromCharCode(92) + ";',./])$"
-  );
-
   const CODE_KEY = {
     Space:'Space', Tab:'Tab', Enter:'Return', NumpadEnter:'Return',
     Backspace:'Backspace', Delete:'Delete', Insert:'Insert', Escape:'Escape',
@@ -645,29 +661,56 @@ const SCRIPT = `(() => {
     if (e.ctrlKey) mods.push('Control');
     if (e.altKey) mods.push('Alt');
     if (e.shiftKey) mods.push('Shift');
-    // 与 accelerator.js 的 PLAIN_CHAR 等价：裸字符会吃掉正常输入
-    if (mods.length === 0 && PLAIN_CHAR.test(key)) {
-      return { accel: null, reason: 'needs-modifier' };
-    }
+    // 允许单键（含裸字母/数字）：录制是用户明确的意图，不做修饰键强制。
+    // 应用内单键会在输入框里被主进程放行（见 shortcuts.js 的 isEditableTarget）。
     return { accel: [...mods, key].join('+'), reason: null };
   };
 
+  /* ---------- 焦点上报：单键绑定时需要放行输入框 ---------- */
+  const isEditable = (el) => {
+    if (!el) return false;
+    const tag = (el.tagName || '').toUpperCase();
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    return !!el.isContentEditable;
+  };
+  document.addEventListener('focusin', (e) => {
+    window.__nmwHotkeyBridge?.('focus', { editable: isEditable(e.target) });
+  }, true);
+  document.addEventListener('focusout', () => {
+    setTimeout(() => {
+      window.__nmwHotkeyBridge?.('focus', { editable: isEditable(document.activeElement) });
+    }, 0);
+  }, true);
+
+  /**
+   * 录制期按键处理。
+   *
+   * 语义：
+   *   Esc          → 取消录制（保持原值不变）
+   *   Delete / ⌫   → 清空该键位（写入空值并落盘）
+   *   其它组合      → 录入
+   */
   document.addEventListener('keydown', async (e) => {
     if (!recording) return;
     e.preventDefault();
     e.stopPropagation();
 
+    const { scope, action } = recording;
+
     if (e.code === 'Escape') {
-      await window.__nmwHotkeyBridge?.('stop', {});
+      await window.__nmwHotkeyBridge?.('stop', { scope, action });
       recording = null;
       renderRows();
       return;
     }
+
     if (e.code === 'Delete' || e.code === 'Backspace') {
-      const { scope, action } = recording;
       recording = null;
       if (state) (scope === 'global' ? state.global : state.app)[action] = '';
-      await window.__nmwHotkeyBridge?.('stop', {});
+      await window.__nmwHotkeyBridge?.('stop', { scope, action });
+      // 清空要真的落盘：走 set 而不是只改本地对象
+      const r = await window.__nmwHotkeyBridge?.('set', { scope, action, accel: '' });
+      if (r?.ok && r.state) state = r.state;
       renderRows();
       return;
     }
@@ -675,11 +718,11 @@ const SCRIPT = `(() => {
     const built = buildAccel(e);
     if (!built.accel) return;
 
-    const { scope, action } = recording;
     recording = null;
     if (state) (scope === 'global' ? state.global : state.app)[action] = built.accel;
-    await window.__nmwHotkeyBridge?.('stop', {});
-    await window.__nmwHotkeyBridge?.('set', { scope, action, accel: built.accel });
+    await window.__nmwHotkeyBridge?.('stop', { scope, action });
+    const r = await window.__nmwHotkeyBridge?.('set', { scope, action, accel: built.accel });
+    if (r?.ok && r.state) state = r.state;
     renderRows();
   }, true);
 

@@ -263,6 +263,15 @@ function registerIpc () {
       return { ok: true }
     }
 
+    if (op === 'focus') {
+      const editable = !!payload?.editable
+      if (state.shortcuts && state.shortcuts.editableFocused !== editable) {
+        log.info('焦点:', editable ? '在输入框内' : '在页面上')
+      }
+      state.shortcuts?.setEditableFocused(editable)
+      return { ok: true }
+    }
+
     if (op === 'set-pac') {
       const raw = String(payload?.pacUrl || '').trim()
       if (raw && !/^https?:\/\//i.test(raw) && !raw.startsWith('file://') && !raw.startsWith('/')) {
