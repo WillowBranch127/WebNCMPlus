@@ -2,51 +2,23 @@
 /**
  * 快捷键层 —— 全局 + 应用内，可自定义，支持运行时热应用。
  *
- * 三个真实踩过的坑，都在这里解决：
+ * 两个真实踩过的坑，都在这里解决：
  *
  * ① macOS 的 Option 是"输入修饰键"：⌥P 的 key 是 'π' 不是 'p'。
  *    → 一律用物理键位 input.code 转换（见 accelerator.js）。
  *
- * ② ⌘R / ⌘W / ⌘Q 这类组合会先被应用菜单加速键吃掉，页面层根本收不到 keydown。
- *    → 录制不在渲染进程做，改由主进程 webContents.on('before-input-event') 捕获
- *      （它在菜单处理之前触发），渲染进程只负责显示。
- *
- * ③ 录制时按下已注册的全局热键（如 ⌥⌘M），会先把窗口隐藏/切走。
+ * ② 录制时按下已注册的全局热键（如 ⌥⌘M），会先把窗口隐藏/切走。
  *    → 进入录制态时临时 unregisterAll()，退出录制后按配置重建。
+ *
+ * 录制本身在页面内做（settings-inject.js 的 keydown + e.code）：
+ * 主进程的 before-input-event 在录制期间完全不拦截，
+ * 否则 preventDefault 会让按键到不了页面，录制框会卡住。
+ * 本文件的 before-input-event 只服务应用内快捷键的匹配。
  */
 
 const { app } = require('electron')
 const { buildAccelerator, normalize } = require('./accelerator')
 const { HotkeyRegistry } = require('./hotkey-backend')
-
-const ACCELERATOR_HINT =
-  '点「录制」后直接按组合键。必须带修饰键（⌘ / ⌃ / ⌥ / ⇧ 至少一个）' +
-  '或使用 F1–F24。录 ⌘R⌘W 这类系统菜单键也没问题——由主进程直接捕获。'
-
-const DEFAULT_BINDINGS = {
-  // —— 以下与官方桌面客户端一致 ——
-  'play-pause':    'Alt+Space',           // 官方：⌥空格
-  'prev-track':    'Command+Alt+Left',    // 官方：⌥⌘←
-  'next-track':    'Command+Alt+Right',   // 官方：⌥⌘→
-  'volume-up':     'Command+Alt+Up',      // 官方：⌥⌘↑
-  'volume-down':   'Command+Alt+Down',    // 官方：⌥⌘↓
-  'like-track':    'Command+Alt+L',       // 官方：⌥⌘L
-  // —— 应用自有（不在官方表格里，默认不占热键）——
-  'toggle-window': '',
-  'show-window': '',
-}
-
-/** 应用内快捷键的官方默认值 */
-const DEFAULT_APP_BINDINGS = {
-  'play-pause':    'Space',
-  'prev-track':    'Command+Left',
-  'next-track':    'Command+Right',
-  'volume-up':     'Command+Up',
-  'volume-down':   'Command+Down',
-  'like-track':    'Command+L',
-  'toggle-window': '',
-  'show-window':   '',
-}
 
 /**
  * 页面内操作。实测结论：
@@ -66,12 +38,6 @@ const PAGE_HELPERS = `
     const all = document.querySelectorAll('[title="' + t + '"]');
     // 兜底只在唯一命中时采用，避免误点歌单卡片上的同名按钮
     return all.length === 1 ? all[0] : null;
-  };
-  const clickTitle = (t) => {
-    const el = byTitle(t);
-    if (!el) return 'no:' + t;
-    el.click();
-    return 'clicked:' + t;
   };
   /**
    * 按多个候选 title 依次尝试点击。
@@ -299,16 +265,6 @@ class ShortcutManager {
     return this.apply(this.cfg)
   }
 
-  /** 录制态下把捕获到的组合键交给渲染层显示，由渲染层决定是否采纳 */
-  deliverToRecorder (accel) {
-    const settingsWin = this.ctx.getSettingsWin?.()
-    if (!settingsWin || settingsWin.isDestroyed()) return false
-    settingsWin.webContents.send('nmw:shortcut-captured', {
-      ...this.recording, accel
-    })
-    return true
-  }
-
   unregisterAll () {
     this.registry?.unregisterAll()
     this.globalBindings = {}
@@ -329,9 +285,7 @@ class ShortcutManager {
         label: d.label,
         scope: d.scope || 'global',
         order: d.order ?? 99
-      })),
-      defaults: DEFAULT_BINDINGS,
-      hint: ACCELERATOR_HINT
+      }))
     }
   }
 }
@@ -339,9 +293,5 @@ class ShortcutManager {
 let manager = null
 function create (ctx) { manager = new ShortcutManager(ctx); return manager }
 function unregisterAll () { if (manager) manager.unregisterAll() }
-function get () { return manager }
 
-module.exports = {
-  create, get, unregisterAll, ShortcutManager,
-  DEFAULT_BINDINGS, ACCELERATOR_HINT
-}
+module.exports = { create, unregisterAll, ShortcutManager }

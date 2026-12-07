@@ -2,7 +2,7 @@
 /** 入口：单实例、PAC 强制、窗口、菜单、快捷键、设置界面。 */
 
 const path = require('node:path')
-const { app, session, dialog, ipcMain, shell } = require('electron')
+const { app, session, dialog, ipcMain } = require('electron')
 
 const config = require('./config')
 const logger = require('./logger')
@@ -63,17 +63,6 @@ if (!gotLock) {
   })
 }
 
-/** 设置界面需要的元信息 */
-function meta () {
-  return {
-    name: '网易云音乐',
-    version: app.getVersion(),
-    engine: `Electron ${process.versions.electron} · Chromium ${process.versions.chrome}`,
-    configPath: config.configPath(USER_DATA_DIR),
-    logPath: log.file || path.join(LOG_DIR, 'app.log')
-  }
-}
-
 async function bootstrap () {
   log.init(LOG_DIR)
   log.info('==== 启动 ====', 'electron', process.versions.electron, '| chromium', process.versions.chrome)
@@ -91,19 +80,18 @@ async function bootstrap () {
     const pacCheck = await proxy.checkPacReachable(cfg.proxy.pacUrl)
     if (!pacCheck.ok) {
       log.error('PAC 不可达:', JSON.stringify(pacCheck))
-      if (cfg.proxy.requirePacReachable) {
-        const choice = dialog.showMessageBoxSync({
-          type: 'warning',
-          title: 'PAC 代理不可用',
-          message: '拉取 PAC 失败，应用将无法按规则走代理。',
-          detail: `地址：${cfg.proxy.pacUrl}\n原因：${pacCheck.reason}\n\n` +
-                  '继续启动会退回直连（不再经过代理）。建议先确认本地代理服务已启动。',
-          buttons: ['仍然启动', '退出'],
-          defaultId: 1,
-          cancelId: 1
-        })
-        if (choice === 1) { app.quit(); return }
-      }
+      // PAC 拉不到时让用户决定：继续启动会退回直连
+      const choice = dialog.showMessageBoxSync({
+        type: 'warning',
+        title: 'PAC 代理不可用',
+        message: '拉取 PAC 失败，应用将无法按规则走代理。',
+        detail: `地址：${cfg.proxy.pacUrl}\n原因：${pacCheck.reason}\n\n` +
+                '继续启动会退回直连（不再经过代理）。建议先确认本地代理服务已启动。',
+        buttons: ['仍然启动', '退出'],
+        defaultId: 1,
+        cancelId: 1
+      })
+      if (choice === 1) { app.quit(); return }
     } else {
       log.info('PAC 可达:', pacCheck.reason, `${pacCheck.bytes ?? ''}B`)
     }
@@ -254,13 +242,6 @@ function openSettings () {
 
 
 function registerIpc () {
-  // 播放器窗口：只读
-  ipcMain.handle('nmw:config', () => cfg)
-  ipcMain.handle('nmw:shortcuts', () => state.shortcuts?.status() || null)
-
-  // 页面里的设置齿轮 → 打开偏好设置
-  ipcMain.on('nmw:open-settings', () => openSettings())
-
   // 网页内「快捷键」面板的读写通道
   ipcMain.handle('nmw:hotkey-ui', async (_e, { op, payload }) => {
     const wc = state.win?.webContents
@@ -353,57 +334,6 @@ function registerIpc () {
     return { ok: false, error: 'unknown op' }
   })
 
-  // 录制：开始（临时释放全局热键）/ 停止
-  ipcMain.handle('nmw:record:start', (_e, { scope, action }) => {
-    const r = state.shortcuts.beginRecording(scope, action)
-    return r
-  })
-  ipcMain.handle('nmw:record:stop', () => {
-    return state.shortcuts.endRecording(cfg)
-  })
-
-  // 设置窗口
-  ipcMain.handle('nmw:settings:get', () => ({
-    config: { ...cfg, meta: meta() },
-    status: state.shortcuts?.status() || null
-  }))
-
-  ipcMain.handle('nmw:settings:save', async (_e, payload) => {
-    log.info('设置: 收到保存请求')
-    const { cfg: next } = config.write(USER_DATA_DIR, payload)
-    cfg = next
-    log.info('设置: 已写入配置')
-
-    // 快捷键热应用
-    const status = state.shortcuts.apply(cfg)
-
-    // 代理变化 → 重新注入
-    try {
-      await proxy.apply(session.defaultSession, cfg, log)
-    } catch (e) {
-      log.error('设置: 重新应用代理失败', e.message)
-    }
-
-    // 目标地址变化 → 重新加载
-    const win = state.win
-    if (win && !win.isDestroyed()) {
-      const cur = win.webContents.getURL()
-      if (!cur.startsWith(cfg.app.url.split('?')[0].split('#')[0])) {
-        log.info('设置: 重新加载页面', cfg.app.url)
-        win.loadURL(cfg.app.url).catch(() => {})
-      }
-    }
-
-    return { config: { ...cfg, meta: meta() }, status }
-  })
-
-  ipcMain.handle('nmw:open-config-dir', () => {
-    shell.openPath(USER_DATA_DIR).catch(() => {})
-  })
-
-  ipcMain.handle('nmw:open-log', () => {
-    shell.openPath(log.file || LOG_DIR).catch(() => {})
-  })
 }
 
 /**

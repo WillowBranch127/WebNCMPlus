@@ -16,13 +16,12 @@ const DEFAULTS = {
     title: '网易云音乐'
   },
   proxy: {
-    // 'pac' 走 PAC 脚本；'fixed' 固定代理；'none' 直连
     mode: 'pac',
     // 留空 = 不使用 PAC（直连）；填写后重启生效
     pacUrl: '',
+    // 以下仅在 mode='fixed' 时使用（UI 暂未开放，保留以备扩展）
     server: 'http://127.0.0.1:8080',
-    bypass: [],
-    requirePacReachable: true
+    bypass: []
   },
   window: {
     width: 1280,

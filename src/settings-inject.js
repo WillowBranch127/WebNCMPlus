@@ -186,11 +186,6 @@ const SCRIPT = `(() => {
     return true;
   }
 
-  const findTitleBar = () => {
-    const h1 = [...document.querySelectorAll('h1')].find(e => (e.textContent || '').trim() === '设置');
-    return h1 ? h1.parentElement : null;   // Title_t1n6mozt
-  };
-
   const findAnchorBar = () => document.querySelector('.cmd-anchor-link-wrapper');
 
   /** 找「关于网易云音乐」这一节（它是最后一个 SECTION，我们要插在它前面） */
@@ -432,12 +427,6 @@ const SCRIPT = `(() => {
 
   /* ---------- 注入 ---------- */
 
-  let injectedPanel = null;
-  let originalPanels = [];
-
-  /** 官方设置的 5 个标签；用于判断"当前该显示谁" */
-  const OFFICIAL_TABS = ['账号', '常规', '播放', '消息与隐私', '关于网易云音乐'];
-
   function injectTab() {
     const anchorBar = findAnchorBar();
     const content = findContentArea();
@@ -465,7 +454,6 @@ const SCRIPT = `(() => {
     } else if (!panel.parentElement) {
       scroller.append(panel);
     }
-    injectedPanel = panel;
 
     /* ---------- 标签：插在「消息与隐私」和「关于网易云音乐」之间 ---------- */
     // 清掉旧版本残留（它们是自造结构，样式不一致）
@@ -622,6 +610,12 @@ const SCRIPT = `(() => {
     'ShiftLeft','ShiftRight','CapsLock'
   ]);
 
+  /** 无修饰键时会抢走正常输入的主键（与 accelerator.js 保持一致） */
+  const PLAIN_CHAR = new RegExp(
+    '^(' + String.fromCharCode(96) + '|[A-Z]|[0-9]|[-=\\[\\]' +
+    String.fromCharCode(92) + String.fromCharCode(92) + ";',./])$"
+  );
+
   const CODE_KEY = {
     Space:'Space', Tab:'Tab', Enter:'Return', NumpadEnter:'Return',
     Backspace:'Backspace', Delete:'Delete', Insert:'Insert', Escape:'Escape',
@@ -651,11 +645,8 @@ const SCRIPT = `(() => {
     if (e.ctrlKey) mods.push('Control');
     if (e.altKey) mods.push('Alt');
     if (e.shiftKey) mods.push('Shift');
-    const PLAIN = new Set(['A','B','C','D','E','F','G','H','I','J','K','L','M',
-      'N','O','P','Q','R','S','T','U','V','W','X','Y','Z',
-      '0','1','2','3','4','5','6','7','8','9',
-      String.fromCharCode(96),'-','=','[',']', String.fromCharCode(92),';',"'",',','.','/']);
-    if (mods.length === 0 && PLAIN.has(key)) {
+    // 与 accelerator.js 的 PLAIN_CHAR 等价：裸字符会吃掉正常输入
+    if (mods.length === 0 && PLAIN_CHAR.test(key)) {
       return { accel: null, reason: 'needs-modifier' };
     }
     return { accel: [...mods, key].join('+'), reason: null };
@@ -741,12 +732,4 @@ function pushState (wc, state) {
   ).catch(() => {})
 }
 
-/** 把录制结果推给页面 */
-function pushRecording (wc, data) {
-  if (!wc || wc.isDestroyed()) return
-  wc.executeJavaScript(
-    `window.__nmwRecordingResult && window.__nmwRecordingResult(${JSON.stringify(data)})`, true
-  ).catch(() => {})
-}
-
-module.exports = { install, pushState, pushRecording, SCRIPT }
+module.exports = { install, pushState, SCRIPT }

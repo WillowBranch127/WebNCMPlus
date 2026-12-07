@@ -93,7 +93,6 @@ extern "C" {
     ) -> OSStatus;
 
     fn RunApplicationEventLoop();
-    fn QuitApplicationEventLoop();
 }
 
 // Carbon 常量（Carbon/Events.h、Carbon/HIToolbox/Events.h）
