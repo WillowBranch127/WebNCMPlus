@@ -43,6 +43,9 @@ function create (ctx) {
     title: cfg.app.title,
     backgroundColor: '#f2f2f7',
     show: false,
+    fullscreen: false,
+    fullscreenable: true,
+    maximizable: true,
     // 隐藏标题栏，红绿灯浮在内容上；拖拽区域由 settings-inject 注入的
     // app-region 样式声明（网页的 draggable class 本身不会让 Electron 拖动窗口）
     titleBarStyle: 'hiddenInset',
@@ -59,7 +62,10 @@ function create (ctx) {
     }
   })
 
-  win.once('ready-to-show', () => win.show())
+  win.once('ready-to-show', () => {
+    if (win.isFullScreen()) win.setFullScreen(false)
+    win.show()
+  })
   // 兜底：页面异常时也要把窗口显示出来，避免“点了没反应”
   setTimeout(() => { if (!win.isDestroyed() && !win.isVisible()) win.show() }, 4000)
 

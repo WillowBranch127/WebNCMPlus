@@ -24,7 +24,7 @@ function build ({ app: electronApp, cfg, getWin, openSettings }) {
             { role: 'hideOthers', label: '隐藏其他' },
             { role: 'unhide', label: '全部显示' },
             { type: 'separator' },
-            { role: 'quit', label: `退出 ${a.name}` }
+            { label: `退出 ${a.name}`, accelerator: 'Command+Q', click: () => a.quit() }
           ]
         }]
       : [{

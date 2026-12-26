@@ -75,6 +75,41 @@ const PAGE_HELPERS = `
     btn.click();
     return 'clicked:' + label;
   };
+  /**
+   * 音量保存在播放器 Redux 状态中，页面没有可直接控制的 audio 元素。
+   * 沿用页面自己的 setVolume 动作，避免合成键盘事件无法改变实际音量。
+   */
+  const playerStore = () => {
+    const root = document.getElementById('root');
+    if (!root) return null;
+    const fiberKey = Object.keys(root).find(k =>
+      k.startsWith('__reactContainer') || k.startsWith('__reactFiber$'));
+    const first = fiberKey && root[fiberKey];
+    if (!first) return null;
+    const queue = [first];
+    const seen = new Set();
+    while (queue.length) {
+      const fiber = queue.shift();
+      if (!fiber || seen.has(fiber)) continue;
+      seen.add(fiber);
+      const store = fiber.memoizedProps && fiber.memoizedProps.store;
+      if (store && typeof store.getState === 'function' && typeof store.dispatch === 'function') return store;
+      if (fiber.child) queue.push(fiber.child);
+      if (fiber.sibling) queue.push(fiber.sibling);
+      if (fiber.return) queue.push(fiber.return);
+    }
+    return null;
+  };
+  const changeVolume = (delta) => {
+    const store = playerStore();
+    if (!store) return 'no:player-store';
+    const before = Number((store.getState().playing || {}).playingVolume);
+    if (!Number.isFinite(before)) return 'no:volume-state';
+    const volume = Math.round(Math.min(1, Math.max(0, before + delta)) * 100) / 100;
+    store.dispatch({ type: 'playing/setVolume', payload: { volume } });
+    store.dispatch({ type: 'playing/onVolumeUpdate', payload: { playingVolume: volume } });
+    return 'volume:' + volume;
+  };
 `
 
 function buildActions (ctx) {
@@ -103,19 +138,11 @@ function buildActions (ctx) {
     },
     'volume-up': {
       label: '音量加', order: 4, scope: 'global',
-      run: () => js(`
-        const v = byTitle('静音') || byTitle('解除静音') || byTitle('取消静音') || byTitle('音量');
-        if (!v) return 'no:volume';
-        v.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
-        return 'ok';`)
+      run: () => js(`return changeVolume(0.05);`)
     },
     'volume-down': {
       label: '音量减', order: 5, scope: 'global',
-      run: () => js(`
-        const v = byTitle('静音') || byTitle('解除静音') || byTitle('取消静音') || byTitle('音量');
-        if (!v) return 'no:volume';
-        v.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-        return 'ok';`)
+      run: () => js(`return changeVolume(-0.05);`)
     },
     'like-track': {
       label: '喜欢歌曲', order: 6, scope: 'global',
@@ -307,5 +334,6 @@ class ShortcutManager {
 let manager = null
 function create (ctx) { manager = new ShortcutManager(ctx); return manager }
 function unregisterAll () { if (manager) manager.unregisterAll() }
+function shutdown () { if (manager) manager.registry.shutdown() }
 
-module.exports = { create, unregisterAll, ShortcutManager }
+module.exports = { create, unregisterAll, shutdown, ShortcutManager }

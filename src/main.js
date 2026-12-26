@@ -372,7 +372,7 @@ app.on('activate', restoreWindow)
  * （应用仍被视为活跃时可能都不发），所以这里多挂几个信号。
  */
 function restoreIfHidden () {
-  if (!cfg) return
+  if (!cfg || state.isQuitting) return
   const w = state.win
   if (w && !w.isDestroyed() && !w.isVisible()) restoreWindow()
 }
@@ -386,6 +386,11 @@ app.on('window-all-closed', () => {
 app.on('before-quit', () => {
   // 标记真正的退出，让窗口的 close 处理器放行（不拦截成 hide）
   state.isQuitting = true
-  shortcuts.unregisterAll()
+  shortcuts.shutdown()
+  // Carbon 的轮询与原生注销都有异步部分；正常退出路径不应被它们拖住。
+  // 同时确保隐藏/已销毁的窗口不会再阻止 Electron 的退出流程。
+  for (const w of require('electron').BrowserWindow.getAllWindows()) {
+    if (!w.isDestroyed()) w.destroy()
+  }
   log.info('退出')
 })
