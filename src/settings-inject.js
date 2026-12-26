@@ -39,15 +39,49 @@ const SCRIPT = `(() => {
    * 红绿灯留白：窗口用 titleBarStyle:'hiddenInset'，红绿灯浮在内容左上角。
    * 网页顶部栏本身有 padding-left:40px，但侧栏 logo 在 left=34，会被红绿灯压住。
    * 这里把顶部栏与侧栏首项一起右移，给红绿灯（约 78px 宽）腾出空间。
+   * 隐藏原生标题栏后，还要用 app-region 明确标出可拖动区域；
+   * 搜索、按钮、链接等交互元素必须排除，否则收不到鼠标事件。
    */
   const TITLEBAR_STYLE_ID = 'nmw-titlebar-style';
   function ensureTitleBarStyle() {
     if (document.getElementById(TITLEBAR_STYLE_ID)) return;
     const st = document.createElement('style');
     st.id = TITLEBAR_STYLE_ID;
-    // 只把顶部 logo 容器下移 10px，给红绿灯让出空间；其它内容不动
+    // 只移动 logo，不改变顶部栏尺寸和布局
     st.textContent = [
       '.Container_c1fll2um{position:relative;top:15px;}',
+      /* 主界面顶栏、侧栏顶部和播放页顶部的空白处负责拖动窗口 */
+      '#page_pc_main_nav,',
+      '#contentContainer > :first-child,',
+      '.page-header.draggable,',
+      '.drag-header.draggable,',
+      '.m-top{-webkit-app-region:drag;app-region:drag;}',
+      /* 顶栏内的交互区域排除在拖拽区外 */
+      '#page_pc_main_nav button,',
+      '#page_pc_main_nav a,',
+      '#page_pc_main_nav input,',
+      '#page_pc_main_nav textarea,',
+      '#page_pc_main_nav select,',
+      '#page_pc_main_nav label,',
+      '#page_pc_main_nav [role="button"],',
+      '#page_pc_main_nav [tabindex],',
+      '#page_pc_main_nav .cmd-icon,',
+      '#page_pc_main_nav .cmd-badge,',
+      '#page_pc_main_nav .cmd-button,',
+      '#page_pc_main_nav .cmd-input-wrapper,',
+      '#page_pc_main_nav div:has(> .cmd-icon),',
+      '#contentContainer > :first-child #topArea,',
+      '.page-header.draggable button,',
+      '.page-header.draggable a,',
+      '.page-header.draggable [tabindex],',
+      '.page-header.draggable .cmd-button,',
+      '.page-header.draggable .cmd-icon,',
+      '.m-top a,',
+      '.m-top button,',
+      '.m-top input,',
+      '.m-top label,',
+      '.m-top .srchbg,',
+      '.m-top .m-tophead{-webkit-app-region:no-drag;app-region:no-drag;}',
     ].join('');
     document.head.append(st);
   }

@@ -43,8 +43,8 @@ function create (ctx) {
     title: cfg.app.title,
     backgroundColor: '#f2f2f7',
     show: false,
-    // 隐藏标题栏，红绿灯浮在内容上（网页顶部栏自带 draggable 与 40px 左留白，
-    // 正好容纳红绿灯，无需额外撑开空间）
+    // 隐藏标题栏，红绿灯浮在内容上；拖拽区域由 settings-inject 注入的
+    // app-region 样式声明（网页的 draggable class 本身不会让 Electron 拖动窗口）
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 12, y: 12 },
     // 内容延伸到标题栏下，让网页顶部与窗口顶齐平
