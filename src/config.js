@@ -25,7 +25,7 @@ const DEFAULTS = {
   },
   window: {
     width: 1280,
-    height: 900,
+    height: 800,
     minWidth: 960,
     minHeight: 640,
     rememberBounds: true,
@@ -95,6 +95,12 @@ function read (userDataDir) {
   }
 
   const cfg = deepMerge(DEFAULTS, user)
+
+  // 升级旧版本自动生成的 900px 默认高度，不覆盖用户自行修改过的尺寸。
+  if (user.window?.width === 1280 && user.window?.height === 900) {
+    cfg.window.width = DEFAULTS.window.width
+    cfg.window.height = DEFAULTS.window.height
+  }
 
   // 旧版本配置缺少新加的快捷键键位 —— 补上默认值，但不覆盖用户已有的设置
   const g = cfg.shortcuts.global || (cfg.shortcuts.global = {})

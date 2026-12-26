@@ -31,13 +31,10 @@ function isBareRoot (urlStr) {
  */
 function create (ctx) {
   const { cfg, log, state } = ctx
-  const saved = cfg.window.rememberBounds ? state.bounds : null
-
   const win = new BrowserWindow({
-    width: saved?.width ?? cfg.window.width,
-    height: saved?.height ?? cfg.window.height,
-    x: saved?.x,
-    y: saved?.y,
+    width: cfg.window.width,
+    height: cfg.window.height,
+    center: true,
     minWidth: cfg.window.minWidth,
     minHeight: cfg.window.minHeight,
     title: cfg.app.title,
@@ -64,6 +61,9 @@ function create (ctx) {
 
   win.once('ready-to-show', () => {
     if (win.isFullScreen()) win.setFullScreen(false)
+    win.unmaximize()
+    win.setSize(cfg.window.width, cfg.window.height)
+    win.center()
     win.show()
   })
   // 兜底：页面异常时也要把窗口显示出来，避免“点了没反应”

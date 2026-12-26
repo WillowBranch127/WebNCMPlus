@@ -8,6 +8,17 @@
 
 const { contextBridge, ipcRenderer } = require('electron')
 
+// 网页会读取自己的“最大化”状态，再用 resizeTo 把原生窗口铺满屏幕。
+// 桌面应用的窗口尺寸由 Electron 管理，网页侧的缩放状态不影响原生窗口。
+contextBridge.executeInMainWorld({
+  func: () => {
+    window.resizeTo = () => {}
+    window.resizeBy = () => {}
+    window.moveTo = () => {}
+    window.moveBy = () => {}
+  }
+})
+
 /**
  * op 白名单：
  *   get     → 取当前快捷键状态（动作表、绑定、后端、pacUrl）
